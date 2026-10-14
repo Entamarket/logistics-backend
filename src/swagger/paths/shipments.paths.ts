@@ -323,6 +323,32 @@ export const shipmentPaths = {
       },
     },
   },
+  "/api/shipments/{id}": {
+    get: {
+      tags: ["Shipments"],
+      summary: "Get one shipment (owner only)",
+      security: cookieSecurity,
+      parameters: [{ $ref: "#/components/parameters/ShipmentId" }],
+      responses: {
+        "200": {
+          description: "Shipment",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  success: { type: "boolean", example: true },
+                  data: { $ref: "#/components/schemas/Shipment" },
+                },
+              },
+            },
+          },
+        },
+        "403": { description: "Not shipment owner", content: { "application/json": { schema: { $ref: "#/components/schemas/ApiError" } } } },
+        "404": { description: "Not found", content: { "application/json": { schema: { $ref: "#/components/schemas/ApiError" } } } },
+      },
+    },
+  },
   "/api/shipments/{id}/tracking": {
     get: {
       tags: ["Shipments"],

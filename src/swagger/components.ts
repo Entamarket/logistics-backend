@@ -495,7 +495,26 @@ export const swaggerComponents = {
           example: "in_transit",
         },
         deliveryType: { type: "string", enum: ["instant", "scheduled"], example: "instant" },
+        paymentStatus: { type: "string", enum: ["pending", "paid", "failed"], example: "paid" },
         updatedAt: { type: "string", format: "date-time" },
+        dropoff: {
+          type: "object",
+          nullable: true,
+          properties: {
+            longitude: { type: "number", example: 3.3792 },
+            latitude: { type: "number", example: 6.5244 },
+          },
+        },
+        rider: {
+          type: "object",
+          nullable: true,
+          description: "Assigned rider's last known GPS position",
+          properties: {
+            longitude: { type: "number", example: 3.3501 },
+            latitude: { type: "number", example: 6.5012 },
+            updatedAt: { type: "string", format: "date-time", nullable: true },
+          },
+        },
       },
     },
     RevenueSummary: {

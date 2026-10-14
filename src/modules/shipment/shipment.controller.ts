@@ -444,6 +444,31 @@ export class ShipmentController {
     }
   }
 
+  async getShipmentById(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      const userId = req.userId;
+      if (!userId) {
+        res.status(401).json({ success: false, message: "Authentication required" });
+        return;
+      }
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, message: "Shipment id is required" });
+        return;
+      }
+      const data = await shipmentService.findByIdForOwner(id, userId);
+      if (!data) {
+        res.status(404).json({ success: false, message: "Shipment not found" });
+        return;
+      }
+      res.status(200).json({ success: true, data });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Error fetching shipment";
+      const status = message.toLowerCase().includes("not authorized") ? 403 : 500;
+      res.status(status).json({ success: false, message });
+    }
+  }
+
   async getShipments(req: AuthRequest, res: Response): Promise<void> {
     try {
       const userId = req.userId;

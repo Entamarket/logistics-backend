@@ -45,6 +45,10 @@ router.get("/:id/tracking", authMiddleware, (req, res) =>
   shipmentController.getTracking(req as AuthRequest, res)
 );
 
+router.get("/:id", authMiddleware, (req, res) =>
+  shipmentController.getShipmentById(req as AuthRequest, res)
+);
+
 router.patch("/:id/picked-up", authMiddleware, (req, res) =>
   shipmentController.markPickedUp(req as AuthRequest, res)
 );

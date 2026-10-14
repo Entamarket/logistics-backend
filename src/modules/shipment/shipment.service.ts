@@ -106,7 +106,10 @@ export interface PublicShipmentStatusDto {
   shipmentId: string;
   status: string;
   deliveryType: string;
+  paymentStatus: string;
   updatedAt: string;
+  dropoff: { longitude: number; latitude: number } | null;
+  rider: { longitude: number; latitude: number; updatedAt: string | null } | null;
 }
 
 /** Deduped contact row for riders (pickup vs drop-off) from assigned shipments. */
@@ -786,6 +789,16 @@ export class ShipmentService {
     return updated;
   }
 
+  async findByIdForOwner(shipmentId: string, userId: string): Promise<Record<string, unknown> | null> {
+    if (!Types.ObjectId.isValid(shipmentId)) return null;
+    const shipment = await Shipment.findById(shipmentId).lean().exec();
+    if (!shipment) return null;
+    if (!shipment.userId || shipment.userId.toString() !== userId) {
+      throw new Error("Not authorized to access this shipment");
+    }
+    return this.enrichShipmentResponse(shipment as unknown as IShipment);
+  }
+
   async findByUserId(userId: string): Promise<Record<string, unknown>[]> {
     const list = await Shipment.find({ userId: new Types.ObjectId(userId) })
       .sort({ createdAt: -1 })
@@ -914,23 +927,32 @@ export class ShipmentService {
       _id: Types.ObjectId;
       status: string;
       deliveryType: string;
+      paymentStatus?: string;
       updatedAt: Date;
+      recipientLongitude?: number;
+      recipientLatitude?: number;
+      riderID?: Types.ObjectId | null;
+    };
+
+    const publicFields = {
+      status: 1,
+      deliveryType: 1,
+      paymentStatus: 1,
+      updatedAt: 1,
+      recipientLongitude: 1,
+      recipientLatitude: 1,
+      riderID: 1,
     };
 
     if (Types.ObjectId.isValid(id) && id.length === 24) {
       const row = (await Shipment.findById(id)
-        .select("status deliveryType updatedAt")
+        .select(publicFields)
         .lean()
         .exec()) as StatusRow | null;
       if (!row) {
         return null;
       }
-      return {
-        shipmentId: row._id.toString(),
-        status: row.status,
-        deliveryType: row.deliveryType,
-        updatedAt: new Date(row.updatedAt).toISOString(),
-      };
+      return this.toPublicShipmentStatus(row);
     }
 
     if (/^[0-9a-fA-F]{8}$/.test(id)) {
@@ -938,17 +960,11 @@ export class ShipmentService {
       const candidates = await Shipment.aggregate<StatusRow>([
         { $addFields: { idStr: { $toString: "$_id" } } },
         { $match: { idStr: { $regex: `${suffix}$`, $options: "i" } } },
-        { $project: { status: 1, deliveryType: 1, updatedAt: 1 } },
+        { $project: publicFields },
         { $limit: 2 },
       ]).exec();
       if (candidates.length === 1) {
-        const row = candidates[0];
-        return {
-          shipmentId: row._id.toString(),
-          status: row.status,
-          deliveryType: row.deliveryType,
-          updatedAt: new Date(row.updatedAt).toISOString(),
-        };
+        return this.toPublicShipmentStatus(candidates[0]);
       }
       if (candidates.length > 1) {
         throw new Error("Multiple shipments match this reference. Use the full shipment ID from your receipt.");
@@ -957,6 +973,48 @@ export class ShipmentService {
     }
 
     return null;
+  }
+
+  private async toPublicShipmentStatus(row: {
+    _id: Types.ObjectId;
+    status: string;
+    deliveryType: string;
+    paymentStatus?: string;
+    updatedAt: Date;
+    recipientLongitude?: number;
+    recipientLatitude?: number;
+    riderID?: Types.ObjectId | null;
+  }): Promise<PublicShipmentStatusDto> {
+    const dropoff =
+      typeof row.recipientLongitude === "number" &&
+      typeof row.recipientLatitude === "number" &&
+      !Number.isNaN(row.recipientLongitude) &&
+      !Number.isNaN(row.recipientLatitude)
+        ? { longitude: row.recipientLongitude, latitude: row.recipientLatitude }
+        : null;
+
+    let rider: PublicShipmentStatusDto["rider"] = null;
+    if (row.riderID) {
+      const assigned = await Rider.findById(row.riderID).select("location updatedAt").lean().exec();
+      const coords = assigned?.location?.coordinates;
+      if (coords && coords.length >= 2 && typeof coords[0] === "number" && typeof coords[1] === "number") {
+        rider = {
+          longitude: coords[0],
+          latitude: coords[1],
+          updatedAt: assigned?.updatedAt ? new Date(assigned.updatedAt).toISOString() : null,
+        };
+      }
+    }
+
+    return {
+      shipmentId: row._id.toString(),
+      status: row.status,
+      deliveryType: row.deliveryType,
+      paymentStatus: row.paymentStatus ?? PaymentStatus.PENDING,
+      updatedAt: new Date(row.updatedAt).toISOString(),
+      dropoff,
+      rider,
+    };
   }
 
   async getTrackingForOwner(shipmentId: string, ownerUserId: string): Promise<ShipmentTrackingDto | null> {
