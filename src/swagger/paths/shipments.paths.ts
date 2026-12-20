@@ -290,7 +290,7 @@ export const shipmentPaths = {
       tags: ["Shipments"],
       summary: "Public shipment status lookup (no auth)",
       description:
-        "Returns the current shipment status for the landing-page tracker. Accepts the full MongoDB shipment id or the 8-character reference shown in the dashboard. Does not expose addresses, pricing, or contact details.",
+        "Returns the current shipment status for the landing-page tracker and the public `/track/<id>` live map. Accepts the full MongoDB shipment id or the 8-character reference shown in the dashboard. Includes the drop-off coordinates and the assigned rider's last known GPS position (when a rider is assigned). Does not expose the pickup location, address text, names, pricing, or contact details.",
       parameters: [
         {
           name: "id",

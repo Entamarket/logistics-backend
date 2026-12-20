@@ -76,6 +76,8 @@ export const riderPaths = {
     patch: {
       tags: ["Riders"],
       summary: "Update rider GPS location",
+      description:
+        "Saves the rider's current position and pushes a `rider_location` WebSocket event to the owner of each shipment this rider is handling (statuses `awaiting_rider_response`, `rider_assigned`, `picked_up`, `in_transit`). The position is also returned by `GET /api/shipments/{id}/tracking` and `GET /api/shipments/track/{id}`.",
       security: cookieSecurity,
       requestBody: {
         required: true,
